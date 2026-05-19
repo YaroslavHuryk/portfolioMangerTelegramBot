@@ -74,6 +74,7 @@ mongoose.connect(MONGO_URI)
     const projectSchema = new mongoose.Schema({
     type: String, // 'photo' або 'text'
     content: String, // URL для фото або текст для текстових повідомлень
+    title: String, // Додаткове поле для збереження назви проекту
     description: String, // Опис для фото (можна залишити порожнім для текстових повідомлень)
     link: String, // Додаткове поле для збереження посилання (якщо потрібно)
     date: { type: Date, default: Date.now } // Дата створення поста
@@ -95,7 +96,6 @@ const Project = mongoose.model('Project', projectSchema);
 // 2. Реакція на команду /start
 
 bot.use(session());
-
 
 
 bot.start((ctx) => {
@@ -140,8 +140,8 @@ bot.on('photo', async (ctx) => {
 
             if (isProject) {
                 ctx.session.isUploadingPhoto = false;
-                ctx.session.isWaitingForText = true;
-                ctx.reply('✅ Фото проекту готове! Тепер надішліть ОПИС:');
+                ctx.session.isWaitingForTitle = true;
+                ctx.reply('✅ Фото проекту готове! Тепер надішліть НАЗВУ ПРОЕКТУ:');
             } else {
                 ctx.session.isUploadingPhotoPost = false;
                 ctx.session.isWaitingForTextPost = true;
@@ -150,6 +150,19 @@ bot.on('photo', async (ctx) => {
         } catch (e) {
             ctx.reply('❌ Помилка завантаження.');
         }
+    }
+});
+
+bot.on('text', (ctx) => {
+    if (ctx.message.text === 'Немає') {
+        ctx.session.tempImageUrl = null; // Якщо немає фото, зберігаємо null
+        ctx.session.isWaitingForLink = true;
+    }
+    if(ctx.session.isWaitingForTitle === true){
+        ctx.session.tempTitle = ctx.message.text;
+        ctx.session.isWaitingForTitle = false;
+        ctx.session.isWaitingForText = true;
+        return ctx.reply('Назва отримана! Тепер надішліть ОПИС:');
     }
 });
 
@@ -171,6 +184,7 @@ bot.on('text', async (ctx) => {
         try {
             const newProject = new Project({
                 type: 'project',
+                title: session.tempTitle,
                 content: session.tempImageUrl,
                 description: session.tempDescription,
                 link: ctx.message.text
