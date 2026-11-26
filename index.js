@@ -97,27 +97,24 @@ const Project = mongoose.model('Project', projectSchema);
 
 bot.use(session());
 
-// const ADMIN_ID = Number(process.env.ADMIN_ID);
-// if (!Number.isInteger(ADMIN_ID) || ADMIN_ID <= 0) {
-//   throw new Error('ADMIN_ID не задано');
-// }
+const ADMIN_ID = Number(process.env.ADMIN_ID);
+if (!Number.isInteger(ADMIN_ID) || ADMIN_ID <= 0) {
+  throw new Error('ADMIN_ID не задано');
+}
 
-// bot.use((ctx, next) => {
-//   if (ctx.from?.id !== ADMIN_ID) return;
-//   return next();
-// });
+bot.use((ctx, next) => {
+  if (ctx.from?.id !== ADMIN_ID) return;
+  return next();
+});
 
 bot.start((ctx) => {
-    ctx.reply(`Ваш ID: ${ctx.from.id}`); 
+    ctx.reply('Привіт! Я твій новий бот на Telegraf 🚀',
+        Markup.keyboard([
+            ['Завантажити проект'],
+            ['Завантажити пост'],
+            ['Допомога']
+        ]).resize());
 });
-// bot.start((ctx) => {
-//     ctx.reply('Привіт! Я твій новий бот на Telegraf 🚀',
-//         Markup.keyboard([
-//             ['Завантажити проект'],
-//             ['Завантажити пост'],
-//             ['Допомога']
-//         ]).resize());
-// });
 
 bot.hears('Допомога', (ctx) => {
     ctx.reply('Ось список команд, які я підтримую:\n/start - Почати спілкування з ботом\n/help - Показати це повідомлення');
