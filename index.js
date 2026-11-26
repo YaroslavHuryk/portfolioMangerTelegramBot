@@ -102,10 +102,10 @@ if (!Number.isInteger(ADMIN_ID) || ADMIN_ID <= 0) {
   throw new Error('ADMIN_ID не задано');
 }
 
-bot.use((ctx, next) => {
-  if (ctx.from?.id !== ADMIN_ID) return;
-  return next();
-});
+// bot.use((ctx, next) => {
+//   if (ctx.from?.id !== ADMIN_ID) return;
+//   return next();
+// });
 
 bot.start((ctx) => {
     ctx.reply(`Ваш ID: ${ctx.from.id}`); 
