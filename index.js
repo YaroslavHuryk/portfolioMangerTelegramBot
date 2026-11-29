@@ -10,10 +10,26 @@ const CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_KEY;
 const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET;
 const express = require('express');
 const app = express();
+
 const PORT = process.env.PORT || 3000;
 app.get('/', (req, res) => {
   res.send('Bot is alive and running!');
 });
+
+const required = ['BOT_TOKEN', 'MONGO_URI', 'CLOUDINARY_CLOUD_NAME',
+    'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'ADMIN_ID'];
+const missing = required.filter((name) => !process.env[name]?.trim());
+
+if (missing.length > 0) {
+    console.error(`Не задані змінні: ${missing.join(', ')}`);
+    process.exit(1);
+}
+
+const ADMIN_ID = Number(process.env.ADMIN_ID);
+if (!Number.isInteger(ADMIN_ID) || ADMIN_ID <= 0) {
+    console.error('ADMIN_ID має бути додатним цілим числом');
+    process.exit(1);
+}
 
 // 4. Запуск прослуховування порту
 app.listen(PORT, () => {
@@ -25,62 +41,16 @@ cloudinary.config({
         api_secret: CLOUDINARY_API_SECRET // Click 'View API Keys' above to copy your API secret
     });
 
-// (async function() {
-
-    // Configuration
-    
-    
-    // Upload an image
-    //  const uploadResult = await cloudinary.uploader
-    //    .upload(
-    //        'https://res.cloudinary.com/demo/image/upload/getting-started/shoes.jpg', {
-    //            public_id: 'shoes',
-    //        }
-    //    )
-    //    .catch((error) => {
-    //        console.log(error);
-    //    });
-    
-    // console.log(uploadResult);
-    
-    // Optimize delivery by resizing and applying auto-format and auto-quality
-//     const optimizeUrl = cloudinary.url('shoes', {
-//         fetch_format: 'auto',
-//         quality: 'auto'
-//     });
-    
-//     console.log(optimizeUrl);
-    
-//     // Transform the image: auto-crop to square aspect_ratio
-//     const autoCropUrl = cloudinary.url('shoes', {
-//         crop: 'auto',
-//         gravity: 'auto',
-//         width: 500,
-//         height: 500,
-//     });
-    
-//     console.log(autoCropUrl);    
-// })();
-
-// 1. Вставте сюди ваш токен, який ви отримали від @BotFather у Telegram
-// Токен має бути в одинарних лапках!
 const bot = new Telegraf(BOT_TOKEN);
 
-
-mongoose.connect(MONGO_URI)
-    .then(() => console.log('Підключення до MongoDB успішне!'))
-    .catch((err) => console.error('Помилка підключення до MongoDB:', err));
-
-    const projectSchema = new mongoose.Schema({
+const projectSchema = new mongoose.Schema({
     type: String, // 'photo' або 'text'
     content: String, // URL для фото або текст для текстових повідомлень
     title: String, // Додаткове поле для збереження назви проекту
     description: String, // Опис для фото (можна залишити порожнім для текстових повідомлень)
     link: String, // Додаткове поле для збереження посилання (якщо потрібно)
     date: { type: Date, default: Date.now } // Дата створення поста
-});
-
-
+})
 
 const postSchema = new mongoose.Schema({
     type: String, // 'photo' або 'text'
@@ -97,39 +67,62 @@ const Project = mongoose.model('Project', projectSchema);
 
 bot.use(session());
 
-const ADMIN_ID = Number(process.env.ADMIN_ID);
-if (!Number.isInteger(ADMIN_ID) || ADMIN_ID <= 0) {
-  throw new Error('ADMIN_ID не задано');
-}
-
 bot.use((ctx, next) => {
   if (ctx.from?.id !== ADMIN_ID) return;
   return next();
 });
 
 bot.start((ctx) => {
-    ctx.reply('Привіт! Я твій новий бот на Telegraf 🚀',
+    ctx.session = {}; // Скидаю сесію при старті
+    return ctx.reply('Привіт! Я твій новий бот на Telegraf 🚀',
         Markup.keyboard([
             ['Завантажити проект'],
             ['Завантажити пост'],
-            ['Допомога']
+            ['Допомога'],
+            ['Відміна']
         ]).resize());
 });
 
-bot.hears('Допомога', (ctx) => {
-    ctx.reply('Ось список команд, які я підтримую:\n/start - Почати спілкування з ботом\n/help - Показати це повідомлення');
+const showHelpMessage = (ctx) => {
+    return ctx.reply('Ось список команд, які я підтримую:\n/start - Почати спілкування з ботом\n/help - Показати це повідомлення\n/cancel - Скасувати поточну дію');
+}
+
+bot.help((ctx) => {
+    return showHelpMessage(ctx);
 });
 
+bot.hears('Допомога', (ctx) => {
+    return showHelpMessage(ctx);
+});
+
+const showCancelMessage = (ctx) => {
+    ctx.session = {}; // Скидаю сесію при відміні
+    return ctx.reply('Дія скасована. Ви можете почати спочатку або вибрати іншу опцію.',
+        Markup.keyboard([
+            ['Завантажити проект'],
+            ['Завантажити пост'],  
+            ['Допомога'],
+            ['Відміна']
+        ]).resize());
+    }
+
+bot.hears('Відміна', (ctx) => {
+    return showCancelMessage(ctx);
+});
+
+bot.command('cancel', (ctx) => {
+    return showCancelMessage(ctx);
+});
 
 // 1. Обробка кнопок меню
 bot.hears('Завантажити проект', (ctx) => {
     ctx.session = { isUploadingPhoto: true }; // Скидаємо сесію та ставимо прапорець
-    ctx.reply('Відправте фото для ПРОЕКТУ:');
+    return ctx.reply('Відправте фото для ПРОЕКТУ:');
 });
 
 bot.hears('Завантажити пост', (ctx) => {
     ctx.session = { isUploadingPhotoPost: true }; // Скидаємо сесію та ставимо прапорець
-    ctx.reply('Відправте фото для ПОСТУ:');
+    return ctx.reply('Відправте фото для ПОСТУ:');
 });
 
 // 2. ЄДИНИЙ обробник фото
@@ -145,19 +138,24 @@ bot.on('photo', async (ctx) => {
             const cloudResult = await cloudinary.uploader.upload(fileLink.href, { folder: 'portfolio_bot' });
 
             ctx.session.tempImageUrl = cloudResult.secure_url;
-            await ctx.telegram.deleteMessage(ctx.chat.id, loadingMessage.message_id);
+            // await ctx.telegram.deleteMessage(ctx.chat.id, loadingMessage.message_id);
 
             if (isProject) {
                 ctx.session.isUploadingPhoto = false;
                 ctx.session.isWaitingForTitle = true;
-                ctx.reply('✅ Фото проекту готове! Тепер надішліть НАЗВУ ПРОЕКТУ:');
+                await ctx.reply('✅ Фото проекту готове! Тепер надішліть НАЗВУ ПРОЕКТУ:');
             } else {
                 ctx.session.isUploadingPhotoPost = false;
                 ctx.session.isWaitingForTextPost = true;
-                ctx.reply('✅ Фото посту готове! Тепер надішліть ТЕКСТ ПОСТУ:');
+                await ctx.reply('✅ Фото посту готове! Тепер надішліть ТЕКСТ ПОСТУ:');
             }
         } catch (e) {
-            ctx.reply('❌ Помилка завантаження.');
+            console.error('Помилка завантаження фото:', e);
+            await ctx.reply('❌ Помилка завантаження. Надішліть фото ще раз.');
+        }finally {
+            await ctx.telegram
+                .deleteMessage(ctx.chat.id, loadingMessage.message_id)
+                .catch(() => {}); // якщо не вдалося видалити, це не критично
         }
     }
 });
@@ -168,6 +166,7 @@ bot.on('text', async (ctx) => {
     if (!session) return;
 
     const text = ctx.message.text;
+    if (text.startsWith('/')) return ctx.reply('Невідома команда. Список команд: /help');
 
     // 1. КРОК 0: Назва проекту
     if (session.isWaitingForTitle) {
@@ -227,7 +226,18 @@ bot.on('text', async (ctx) => {
     }
 });
 
-// 4. Запуск бота
-bot.launch();
 
-console.log('Бот успішно запущений! Перейдіть у Telegram і напишіть йому /start');
+bot.catch((err) => {
+    console.error('Помилка в обробнику:', err);
+});
+
+async function start() {
+    await mongoose.connect(MONGO_URI);
+    console.log('Підключення до MongoDB успішне!');
+    await bot.launch(() => console.log('Бот запущений'));
+}
+
+start().catch((err) => {
+    console.error('Не вдалося запустити:', err.message);
+    process.exit(1);
+});
