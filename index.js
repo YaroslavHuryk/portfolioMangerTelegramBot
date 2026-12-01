@@ -125,6 +125,17 @@ bot.hears('Завантажити пост', (ctx) => {
     return ctx.reply('Відправте фото для ПОСТУ:');
 });
 
+function getHint(session) {
+    if (session?.isUploadingPhoto || session?.isUploadingPhotoPost) {
+        return 'Чекаю фото (не файлом).';
+    }
+    if (session?.isWaitingForTitle) return 'Чекаю назву проєкту текстом.';
+    if (session?.isWaitingForText) return 'Чекаю опис проекту текстом.';
+    if (session?.isWaitingForLink) return 'Чекаю посилання текстом.';
+    if (session?.isWaitingForTextPost) return 'Чекаю текст посту текстом.';
+    return 'Спочатку оберіть "Завантажити проект" або "Завантажити пост".';
+}
+
 // 2. ЄДИНИЙ обробник фото
 bot.on('photo', async (ctx) => {
     const isProject = ctx.session?.isUploadingPhoto;
@@ -138,7 +149,6 @@ bot.on('photo', async (ctx) => {
             const cloudResult = await cloudinary.uploader.upload(fileLink.href, { folder: 'portfolio_bot' });
 
             ctx.session.tempImageUrl = cloudResult.secure_url;
-            // await ctx.telegram.deleteMessage(ctx.chat.id, loadingMessage.message_id);
 
             if (isProject) {
                 ctx.session.isUploadingPhoto = false;
@@ -157,75 +167,80 @@ bot.on('photo', async (ctx) => {
                 .deleteMessage(ctx.chat.id, loadingMessage.message_id)
                 .catch(() => {}); // якщо не вдалося видалити, це не критично
         }
+    }else{
+        const hint = getHint(ctx.session);
+        return ctx.reply(hint);
     }
 });
 
 // 3. ЄДИНИЙ обробник тексту
 bot.on('text', async (ctx) => {
-    const session = ctx.session;
-    if (!session) return;
+    const session = ctx.session ?? {};
 
     const text = ctx.message.text;
     if (text.startsWith('/')) return ctx.reply('Невідома команда. Список команд: /help');
 
-    // 1. КРОК 0: Назва проекту
-    if (session.isWaitingForTitle) {
-        session.tempTitle = text;
-        session.isWaitingForTitle = false;
-        session.isWaitingForText = true; // Вмикаємо очікування опису
-        return ctx.reply('Назва отримана! Тепер надішліть ОПИС:');
-    }
-
-    // 2. КРОК 1: Опис проекту
-    if (session.isWaitingForText) {
-        session.tempDescription = text;
-        session.isWaitingForText = false;
-        session.isWaitingForLink = true; // Вмикаємо очікування посилання
-        return ctx.reply('Опис отримано! Тепер надішліть ПОСИЛАННЯ (або напишіть "Немає"):');
-    }
-
-    // 3. КРОК 2: Посилання + Збереження проекту
-    if (session.isWaitingForLink) {
-        try {
-            // Перевіряємо, чи ввів користувач "Немає" саме на кроці посилання
-            const linkValue = text.toLowerCase() === 'немає' ? null : text;
-
-            const newProject = new Project({
-                type: 'project',
-                title: session.tempTitle,
-                content: session.tempImageUrl,
-                description: session.tempDescription,
-                link: linkValue
-            });
-
-            await newProject.save();
-            ctx.session = {}; // Правильне очищення сесії
-            return ctx.reply('🎉 Проект успішно збережено!');
-        } catch (e) {
-            console.error('Помилка збереження проекту:', e);
-            return ctx.reply('❌ Помилка БД.');
+    
+        // 1. КРОК 0: Назва проекту
+        if (session.isWaitingForTitle) {
+            session.tempTitle = text;
+            session.isWaitingForTitle = false;
+            session.isWaitingForText = true; // Вмикаємо очікування опису
+            return ctx.reply('Назва отримана! Тепер надішліть ОПИС:');
         }
-    }
 
-    // 4. ЛОГІКА ПОСТУ: Текст + Збереження
-    if (session.isWaitingForTextPost) {
-        try {
-            const newPost = new Post({
-                type: 'post',
-                content: session.tempImageUrl,
-                description: text
-            });
-
-            await newPost.save();
-            ctx.session = {}; // Правильне очищення сесії
-            return ctx.reply('🎉 Пост успішно збережено!');
-        } catch (e) {
-            console.error('Помилка збереження посту:', e);
-            return ctx.reply('❌ Помилка БД.');
+        // 2. КРОК 1: Опис проекту
+        if (session.isWaitingForText) {
+            session.tempDescription = text;
+            session.isWaitingForText = false;
+            session.isWaitingForLink = true; // Вмикаємо очікування посилання
+            return ctx.reply('Опис отримано! Тепер надішліть ПОСИЛАННЯ (або напишіть "Немає"):');
         }
-    }
+
+        // 3. КРОК 2: Посилання + Збереження проекту
+        if (session.isWaitingForLink) {
+            try {
+                // Перевіряємо, чи ввів користувач "Немає" саме на кроці посилання
+                const linkValue = text.toLowerCase() === 'немає' ? null : text;
+
+                const newProject = new Project({
+                    type: 'project',
+                    title: session.tempTitle,
+                    content: session.tempImageUrl,
+                    description: session.tempDescription,
+                    link: linkValue
+                });
+
+                await newProject.save();
+                ctx.session = {}; // Правильне очищення сесії
+                return ctx.reply('🎉 Проект успішно збережено!');
+            } catch (e) {
+                console.error('Помилка збереження проекту:', e);
+                return ctx.reply('❌ Помилка БД.');
+            }
+        }
+
+        // 4. ЛОГІКА ПОСТУ: Текст + Збереження
+        if (session.isWaitingForTextPost) {
+            try {
+                const newPost = new Post({
+                    type: 'post',
+                    content: session.tempImageUrl,
+                    description: text
+                });
+
+                await newPost.save();
+                ctx.session = {}; // Правильне очищення сесії
+                return ctx.reply('🎉 Пост успішно збережено!');
+            } catch (e) {
+                console.error('Помилка збереження посту:', e);
+                return ctx.reply('❌ Помилка БД.');
+            }
+        }
+    return ctx.reply(getHint(session));
 });
 
+bot.on('message', (ctx) => ctx.reply(getHint(ctx.session)));
 
 bot.catch((err) => {
     console.error('Помилка в обробнику:', err);
