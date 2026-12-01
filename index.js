@@ -161,7 +161,7 @@ bot.on('photo', async (ctx) => {
             }
         } catch (e) {
             console.error('Помилка завантаження фото:', e);
-            await ctx.reply('❌ Помилка завантаження. Надішліть фото ще раз.');
+            await ctx.reply('❌ Помилка завантаження. Надішліть фото ще раз.', e);
         }finally {
             await ctx.telegram
                 .deleteMessage(ctx.chat.id, loadingMessage.message_id)
@@ -215,7 +215,6 @@ bot.on('text', async (ctx) => {
                 ctx.session = {}; // Правильне очищення сесії
                 return ctx.reply('🎉 Проект успішно збережено!');
             } catch (e) {
-                console.error('Помилка збереження проекту:', e);
                 return ctx.reply('❌ Помилка БД.');
             }
         }
@@ -233,7 +232,6 @@ bot.on('text', async (ctx) => {
                 ctx.session = {}; // Правильне очищення сесії
                 return ctx.reply('🎉 Пост успішно збережено!');
             } catch (e) {
-                console.error('Помилка збереження посту:', e);
                 return ctx.reply('❌ Помилка БД.');
             }
         }
@@ -242,17 +240,11 @@ bot.on('text', async (ctx) => {
 
 bot.on('message', (ctx) => ctx.reply(getHint(ctx.session)));
 
-bot.catch((err) => {
-    console.error('Помилка в обробнику:', err);
-});
-
 async function start() {
     await mongoose.connect(MONGO_URI);
-    console.log('Підключення до MongoDB успішне!');
     await bot.launch(() => console.log('Бот запущений'));
 }
 
 start().catch((err) => {
-    console.error('Не вдалося запустити:', err.message);
     process.exit(1);
 });
