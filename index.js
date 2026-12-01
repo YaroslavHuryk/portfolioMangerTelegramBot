@@ -136,6 +136,23 @@ function getHint(session) {
     return 'Спочатку оберіть "Завантажити проект" або "Завантажити пост".';
 }
 
+async function uploadFromTelegram(ctx, fileId) {
+    const fileLink = await ctx.telegram.getFileLink(fileId);
+    const response = await fetch(fileLink.href);
+    if (!response.ok) {
+        throw new Error(`Не вдалося завантажити файл з Telegram: ${response.status}`);
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+
+    return new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+            { folder: 'portfolio_bot' },
+            (error, result) => (error ? reject(error) : resolve(result))
+        );
+        stream.end(buffer);
+    });
+}
+
 // 2. ЄДИНИЙ обробник фото
 bot.on('photo', async (ctx) => {
     const isProject = ctx.session?.isUploadingPhoto;
@@ -145,8 +162,7 @@ bot.on('photo', async (ctx) => {
         const loadingMessage = await ctx.reply('⏳ Завантажую фото...');
         try {
             const photo = ctx.message.photo[ctx.message.photo.length - 1];
-            const fileLink = await ctx.telegram.getFileLink(photo.file_id);
-            const cloudResult = await cloudinary.uploader.upload(fileLink.href, { folder: 'portfolio_bot' });
+            const cloudResult = await uploadFromTelegram(ctx, photo.file_id);
 
             ctx.session.tempImageUrl = cloudResult.secure_url;
 
