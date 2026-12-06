@@ -1,7 +1,8 @@
 {
+  "start": "node index.js",
   "name": "telegram-bot",
   "version": "1.0.0",
-  "description": "",
+  "description": "Telegram bot for adding portfolio projects and posts with images (Cloudinary) to MongoDB",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
