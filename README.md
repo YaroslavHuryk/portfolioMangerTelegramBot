@@ -1,58 +1,68 @@
-# portfolioMangerTelegramBot
-🤖 Telegram Portfolio Manager Bot
-Telegram Portfolio Manager is a specialized admin panel built as a Telegram bot, designed to provide full content management for my personal portfolio website. It allows the owner to add, update, and manage projects in real-time without touching code or using heavy third-party CMS platforms.
+# Portfolio Manager Telegram Bot
 
-🚀 Key Features
-Effortless Content Management: Add, edit, or delete portfolio projects directly through a chat interface.
+A Telegram bot that works as a small admin panel for my personal portfolio website. It lets the owner add new portfolio projects and posts with images straight from a chat, without touching code or using a heavy third-party CMS.
 
-Media Automation: Integrated with Cloudinary API for instant image uploads and optimized delivery.
+## Features
 
-Database Synchronization: Automatic persistence of project metadata using MongoDB.
+- **Content management from a chat:** add portfolio projects (photo, title, description, optional link) and posts (photo and text) step by step.
+- **Media handling:** images are uploaded to Cloudinary and saved by their secure URL.
+- **Database persistence:** projects and posts are stored in MongoDB through Mongoose.
+- **Restricted access:** only the Telegram user whose ID is set in `ADMIN_ID` can use the bot; messages from everyone else are ignored.
+- **Simple navigation:** a custom keyboard and the `/start`, `/help` and `/cancel` commands. Unexpected messages get a hint about the current step.
 
-Secure Access: Administrative functions are restricted via User ID validation to ensure only the owner can modify content.
+## Tech Stack
 
-User-Friendly UX: Utilizes Custom Keyboards and Inline Buttons for fast and intuitive navigation.
+- **Runtime:** Node.js
+- **Bot framework:** Telegraf.js (Telegram Bot API)
+- **Database:** MongoDB and Mongoose
+- **Image storage:** Cloudinary SDK
+- **Web server:** Express (health-check route for hosting)
+- **Deployment:** Render
 
-🛠 Tech Stack
-Runtime: Node.js
+## How It Works
 
-Framework: Telegraf.js (Telegram Bot API)
+1. The admin opens the bot and sends `/start`, then taps "Завантажити проект" (upload a project) or "Завантажити пост" (upload a post).
+2. The admin sends a photo. The bot uploads it to Cloudinary and gets a secure URL.
+3. The bot asks for a title, a description and an optional link (projects), or for the text (posts).
+4. The data and the image URL are saved to MongoDB.
+5. The portfolio frontend (React/Next.js) uses the saved data.
 
-Database: MongoDB & Mongoose ORM
+## Installation & Setup
 
-Cloud Storage: Cloudinary SDK
+1. Clone the repository:
 
-Deployment: Render (Backend)
+   ```bash
+   git clone https://github.com/YaroslavHuryk/portfolioMangerTelegramBot.git
+   cd portfolioMangerTelegramBot
+   ```
 
-🏗 Architecture & Workflow
-Input: The admin sends a project photo and description to the bot.
+2. Install dependencies:
 
-Processing: The bot uploads the image to Cloudinary and retrieves a secure URL.
+   ```bash
+   npm install
+   ```
 
-Persistence: The project data (title, description, links, and image URL) is saved to MongoDB.
+3. Create a `.env` file in the root directory:
 
-Delivery: The Portfolio Frontend (React/Next.js) fetches the updated data via API calls to the Render-hosted backend.
+   ```env
+   BOT_TOKEN=your_telegram_bot_token
+   MONGO_URI=your_mongodb_connection_string
+   CLOUDINARY_CLOUD_NAME=your_cloud_name
+   CLOUDINARY_API_KEY=your_api_key
+   CLOUDINARY_API_SECRET=your_api_secret
+   ADMIN_ID=your_telegram_user_id
+   ```
 
-📦 Installation & Setup
-Clone the repository:
+   `PORT` is optional (default `3000`); hosting platforms such as Render set it automatically. Never commit the `.env` file.
 
-Bash
-git clone https://github.com/YaroslavHuryk/portfolioMangerTelegramBot.git
-Install dependencies:
+4. Run the bot:
 
-Bash
-npm install
-Configure Environment Variables:
-Create a .env file in the root directory:
+   ```bash
+   npm start
+   ```
 
-Фрагмент коду
-BOT_TOKEN=your_telegram_bot_token
-MONGO_URI=your_mongodb_connection_string
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-ADMIN_ID=your_telegram_user_id
-Run the application:
+   The bot stops with an error message if a required variable is missing.
 
-Bash
-npm start
+## Roadmap
+
+- Editing and deleting projects and posts
